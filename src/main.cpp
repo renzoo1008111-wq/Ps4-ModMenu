@@ -7,10 +7,14 @@
 #include <Common.h>
 #include <GoldHEN.h>
 
-attr_public const char *g_pluginName = "MyModMenu";
-attr_public const char *g_pluginDesc = "Starter PS4 PRX Mod Menu";
-attr_public const char *g_pluginAuth = "Developer";
-attr_public uint32_t g_pluginVersion = 0x00000100;
+#define EXPORT __attribute__((visibility("default")))
+
+extern "C" {
+    EXPORT const char *g_pluginName = "MyModMenu";
+    EXPORT const char *g_pluginDesc = "Starter PS4 PRX Mod Menu";
+    EXPORT const char *g_pluginAuth = "Developer";
+    EXPORT uint32_t g_pluginVersion = 0x00000100;
+}
 
 bool g_running = true;
 bool g_menuOpen = false;
@@ -18,16 +22,17 @@ int g_selectedOption = 0;
 
 void Notify(const char* fmt, ...) {
     OrbisNotificationRequest Buffer;
+    memset(&Buffer, 0, sizeof(Buffer));
+
     va_list args;
     va_start(args, fmt);
-    vsprintf(Buffer.message, fmt, args);
+    vsnprintf(Buffer.message, sizeof(Buffer.message), fmt, args);
     va_end(args);
 
     Buffer.type = NotificationRequest;
     Buffer.unk3 = 0;
-    Buffer.useIconImageUri = 1;
+    Buffer.useIconImageUri = 0;
     Buffer.targetId = -1;
-    strcpy(Buffer.uri, "cxml://psnotification/tex_icon_system");
     sceKernelSendNotificationRequest(0, &Buffer, sizeof(Buffer), 0);
 }
 
