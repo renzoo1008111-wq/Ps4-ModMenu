@@ -29,16 +29,17 @@ jobs:
           gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "*toolchain*.tar.gz" --dir /tmp
           sudo tar -xzf /tmp/*toolchain*.tar.gz -C /opt/OpenOrbis
 
-      - name: Build GoldHEN Plugins SDK
+      - name: Build PRX with GoldHEN SDK Makefile
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo -E gh repo clone GoldHEN/GoldHEN_Plugins_SDK /opt/GoldHEN_Plugins_SDK
+          sudo cp src/main.cpp /opt/GoldHEN_Plugins_SDK/source/main.cpp
           cd /opt/GoldHEN_Plugins_SDK && sudo -E make
-
-      - name: Build PRX
-        run: |
-          make
+          mkdir -p build
+          cp /opt/GoldHEN_Plugins_SDK/libGoldHEN_Hook.prx build/MyModMenu.prx
+          ls -lh build/MyModMenu.prx
+          test -s build/MyModMenu.prx
 
       - name: Upload Compiled PRX
         uses: actions/upload-artifact@v4
