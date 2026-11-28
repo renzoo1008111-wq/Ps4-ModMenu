@@ -38,12 +38,16 @@ jobs:
 
       - name: Build PRX via Official GoldHEN Template
         run: |
-          TEMPLATE_DIR=$(find /opt/GoldHEN_Plugins_SDK -name "Makefile" -exec grep -l "create-fself" {} + | head -n 1 | xargs dirname)
-          echo "Using official template: $TEMPLATE_DIR"
-          sudo cp src/main.cpp "$TEMPLATE_DIR/source/main.cpp"
+          TEMPLATE_DIR=$(find /opt/GoldHEN_Plugins_SDK -mindepth 2 -name "Makefile" -exec grep -l "create-fself" {} + | head -n 1 | xargs dirname)
+          echo "Using plugin template: $TEMPLATE_DIR"
+          ls -la "$TEMPLATE_DIR"
+          SRC_FILE=$(find "$TEMPLATE_DIR" -name "main.c" -o -name "main.cpp" | head -n 1)
+          sudo cp src/main.cpp "${SRC_FILE%.*}.cpp"
+          if [ "${SRC_FILE##*.}" = "c" ]; then sudo rm -f "$SRC_FILE"; fi
           cd "$TEMPLATE_DIR" && sudo -E make
           mkdir -p build
-          cp "$TEMPLATE_DIR"/*.prx build/MyModMenu.prx
+          PRX_FILE=$(find "$TEMPLATE_DIR" -name "*.prx" | head -n 1)
+          cp "$PRX_FILE" build/MyModMenu.prx
           ls -lh build/MyModMenu.prx
           test -s build/MyModMenu.prx
 
