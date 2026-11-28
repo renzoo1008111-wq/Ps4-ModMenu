@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#include <unistd.h>
 #include <orbis/libkernel.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
@@ -35,21 +34,14 @@ bool g_freezeDrillTimer  = false;
 // MEMORY OFFSETS FOR CUSA57220 v01.11
 // Replace 0x00000000 with your scanned hex addresses from GoldHEN/PS4Cheater
 // =========================================================================
-// 1. Manager Career
 uint64_t ADDR_TRANSFER_BUDGET = 0x00000000; // int32
 uint64_t ADDR_WAGE_BUDGET     = 0x00000000; // int32
-
-// 2. Player Career
 uint64_t ADDR_SKILL_POINTS    = 0x00000000; // int32
 uint64_t ADDR_PLAYER_XP       = 0x00000000; // int32
-
-// 3. Kick-Off & Tournaments
 uint64_t ADDR_HOME_SCORE      = 0x00000000; // int32
 uint64_t ADDR_AWAY_SCORE      = 0x00000000; // int32
 uint64_t ADDR_PLAYER_STAMINA  = 0x00000000; // float (100.0f)
 uint64_t ADDR_MATCH_TIMER     = 0x00000000; // float
-
-// 4. Skill Games & Practice Arena
 uint64_t ADDR_DRILL_SCORE     = 0x00000000; // int32
 uint64_t ADDR_DRILL_TIMER     = 0x00000000; // float
 
@@ -71,24 +63,22 @@ void Notify(const char* fmt, ...) {
 
 template <typename T>
 T ReadMemory(uint64_t address) {
-    T val{};
-    if (address == 0) return val;
-    sys_proc_rw(getpid(), address, &val, sizeof(T), 0);
-    return val;
+    if (address == 0) return T{};
+    return *reinterpret_cast<volatile T*>(address);
 }
 
 template <typename T>
 void WriteMemory(uint64_t address, T value) {
     if (address == 0) return;
-    sys_proc_rw(getpid(), address, &value, sizeof(T), 1);
+    *reinterpret_cast<volatile T*>(address) = value;
 }
 
 int GetOptionCount(int category) {
     switch (category) {
-        case 0: return 2; // Manager Career
-        case 1: return 2; // Player Career
-        case 2: return 4; // Kick-Off & Tournaments
-        case 3: return 2; // Skill Games
+        case 0: return 2;
+        case 1: return 2;
+        case 2: return 4;
+        case 3: return 2;
         default: return 2;
     }
 }
