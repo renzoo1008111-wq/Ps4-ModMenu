@@ -1,0 +1,41 @@
+name: Build PS4 PRX
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Clang and LLD
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld wget unzip git
+
+      - name: Download OpenOrbis PS4 Toolchain
+        run: |
+          mkdir -p /opt/OpenOrbis
+          wget -q https://github.com -O /tmp/oo.tar.gz
+          tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis
+
+      - name: Clone GoldHEN Plugins SDK
+        run: |
+          git clone https://github.com /opt/GoldHEN_Plugins_SDK
+
+      - name: Build PRX
+        env:
+          OO_PS4_TOOLCHAIN: /opt/OpenOrbis/PS4Toolchain
+        run: |
+          make
+
+      - name: Upload Compiled PRX
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyModMenu-PRX
+          path: build/MyModMenu.prx
