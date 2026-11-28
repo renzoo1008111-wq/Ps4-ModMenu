@@ -110,10 +110,18 @@ void ShowCurrentOption() {
 }
 
 void* MenuThread(void* arg) {
-    scePadInit();
+    // Wait 8 seconds so FC 27 initializes UserService & Controller Handles first
+    sceKernelSleep(8);
+
     int32_t userId = 0;
     sceUserServiceGetInitialUser(&userId);
-    int32_t padHandle = scePadOpen(userId, 0, 0, nullptr);
+
+    // Grab the game's existing controller handle (do NOT call scePadOpen)
+    int32_t padHandle = scePadGetHandle(userId, 0, 0);
+    if (padHandle < 0) {
+        scePadInit();
+        padHandle = scePadOpen(userId, 0, 0, nullptr);
+    }
 
     OrbisPadData padData;
     uint32_t prevButtons = 0;
@@ -121,6 +129,14 @@ void* MenuThread(void* arg) {
     Notify("FC 27 All-Modes Menu Loaded! Press L1 + Right.");
 
     while (g_running) {
+        // Re-fetch handle if the game hadn't opened it yet at 8s
+        if (padHandle < 0) {
+            sceUserServiceGetInitialUser(&userId);
+            padHandle = scePadGetHandle(userId, 0, 0);
+            sceKernelSleep(1);
+            continue;
+        }
+
         if (scePadReadState(padHandle, &padData) == 0 && padData.connected) {
             uint32_t pressed = padData.buttons & ~prevButtons;
             prevButtons = padData.buttons;
@@ -176,19 +192,17 @@ void* MenuThread(void* arg) {
                             if (g_maxSkillPoints) WriteMemory<int32_t>(ADDR_SKILL_POINTS, 999);
                         } else if (g_selectedOption == 1) {
                             g_maxPlayerXP = !g_maxPlayerXP;
-                            if (g_maxPlayerXP) WriteMemory<int32_t>(ADDR_PLAYER_XP, 999999);
+                            if (g_maxPlayerXP) WriteMemory<int32_t>(ADDR_PLAYER_XP, 9999999);
                         }
                     } else if (g_category == 2) {
                         if (g_selectedOption == 0) {
                             int32_t score = ReadMemory<int32_t>(ADDR_HOME_SCORE);
                             WriteMemory<int32_t>(ADDR_HOME_SCORE, score + 1);
-                            Notify("Home Score +1!");
-                            continue;
+                            Notify("Home Score: %d", score + 1);
                         } else if (g_selectedOption == 1) {
                             int32_t score = ReadMemory<int32_t>(ADDR_AWAY_SCORE);
                             WriteMemory<int32_t>(ADDR_AWAY_SCORE, score + 1);
-                            Notify("Away Score +1!");
-                            continue;
+                            Notify("Away Score: %d", score + 1);
                         } else if (g_selectedOption == 2) {
                             g_maxStamina = !g_maxStamina;
                         } else if (g_selectedOption == 3) {
@@ -196,9 +210,8 @@ void* MenuThread(void* arg) {
                         }
                     } else if (g_category == 3) {
                         if (g_selectedOption == 0) {
-                            WriteMemory<int32_t>(ADDR_DRILL_SCORE, 99999);
-                            Notify("Drill Score set to 99,999!");
-                            continue;
+                            WriteMemory<int32_t>(ADDR_DRILL_SCORE, 999999);
+                            Notify("Max Drill Score Applied!");
                         } else if (g_selectedOption == 1) {
                             g_freezeDrillTimer = !g_freezeDrillTimer;
                         }
@@ -206,32 +219,27 @@ void* MenuThread(void* arg) {
                     ShowCurrentOption();
                 }
             }
+
+            // Continuous freeze loops (only runs if address != 0)
+            if (g_maxStamina && ADDR_PLAYER_STAMINA != 0) WriteMemory<float>(ADDR_PLAYER_STAMINA, 100.0f);
+            if (g_freezeMatchClock && ADDR_MATCH_TIMER != 0) WriteMemory<float>(ADDR_MATCH_TIMER, 0.0f);
+            if (g_freezeDrillTimer && ADDR_DRILL_TIMER != 0) WriteMemory<float>(ADDR_DRILL_TIMER, 60.0f);
         }
 
-        // Continuous value locks while active
-        if (g_maxStamina) {
-            WriteMemory<float>(ADDR_PLAYER_STAMINA, 100.0f);
-        }
-        if (g_freezeMatchClock) {
-            WriteMemory<float>(ADDR_MATCH_TIMER, 0.0f);
-        }
-        if (g_freezeDrillTimer) {
-            WriteMemory<float>(ADDR_DRILL_TIMER, 60.0f);
-        }
-
-        sceKernelUsleep(16000);
+        sceKernelUsleep(16000); // ~60Hz poll
     }
+
     return nullptr;
 }
 
 extern "C" {
-    EXPORT int module_start(size_t argc, const void* args) {
+    EXPORT int module_start(size_t argc, const void *args) {
         OrbisPthread thread;
-        scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "FC27AllOfflineMenu");
+        scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "FC27_ModMenuThread");
         return 0;
     }
 
-    EXPORT int module_stop(size_t argc, const void* args) {
+    EXPORT int module_stop(size_t argc, const void *args) {
         g_running = false;
         return 0;
     }
