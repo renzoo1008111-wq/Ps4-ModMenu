@@ -30,6 +30,8 @@ jobs:
           echo "OO_PS4_TOOLCHAIN=$OO_ROOT" >> $GITHUB_ENV
 
       - name: Build GoldHEN Plugins SDK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo -E gh repo clone GoldHEN/GoldHEN_Plugins_SDK /opt/GoldHEN_Plugins_SDK
           cd /opt/GoldHEN_Plugins_SDK && sudo -E make
