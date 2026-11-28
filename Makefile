@@ -11,9 +11,9 @@ FSELF := $(shell find $(OO) -name "create-fself" | head -n 1)
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
           -I$(OO)/include -I$(OO)/include/c++v1 -I$(SDK)/include
 
-LDFLAGS := -m elf_x86_64 -pie --script $(OO)/link.x --eh-frame-hdr --entry=main \
+LDFLAGS := -m elf_x86_64 -pie --script $(OO)/link.x --eh-frame-hdr \
            -L$(OO)/lib -L$(SDK) \
-           $(OO)/lib/crtlib.o \
+           $(SDK)/build/crtprx.o \
            -lkernel -lc -lc++ -lScePad -lSceUserService -lGoldHEN_Hook
 
 all: $(TARGET)
