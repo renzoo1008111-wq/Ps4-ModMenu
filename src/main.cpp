@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <unistd.h>
 #include <orbis/libkernel.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
@@ -10,15 +11,47 @@
 #define EXPORT __attribute__((visibility("default")))
 
 extern "C" {
-    EXPORT const char *g_pluginName = "MyModMenu";
-    EXPORT const char *g_pluginDesc = "Starter PS4 PRX Mod Menu";
+    EXPORT const char *g_pluginName = "FC27AllOfflineMenu";
+    EXPORT const char *g_pluginDesc = "FC 27 All Offline Modes Menu (CUSA57220 v01.11)";
     EXPORT const char *g_pluginAuth = "Developer";
-    EXPORT uint32_t g_pluginVersion = 0x00000100;
+    EXPORT uint32_t g_pluginVersion = 0x00000300;
 }
 
 bool g_running = true;
 bool g_menuOpen = false;
+int g_category = 0; // 0=Manager Career, 1=Player Career, 2=Kick-Off/Tournaments, 3=Skill Games
 int g_selectedOption = 0;
+
+// Toggle states
+bool g_infTransferBudget = false;
+bool g_infWageBudget     = false;
+bool g_maxSkillPoints    = false;
+bool g_maxPlayerXP       = false;
+bool g_maxStamina        = false;
+bool g_freezeMatchClock  = false;
+bool g_freezeDrillTimer  = false;
+
+// =========================================================================
+// MEMORY OFFSETS FOR CUSA57220 v01.11
+// Replace 0x00000000 with your scanned hex addresses from GoldHEN/PS4Cheater
+// =========================================================================
+// 1. Manager Career
+uint64_t ADDR_TRANSFER_BUDGET = 0x00000000; // int32
+uint64_t ADDR_WAGE_BUDGET     = 0x00000000; // int32
+
+// 2. Player Career
+uint64_t ADDR_SKILL_POINTS    = 0x00000000; // int32
+uint64_t ADDR_PLAYER_XP       = 0x00000000; // int32
+
+// 3. Kick-Off & Tournaments
+uint64_t ADDR_HOME_SCORE      = 0x00000000; // int32
+uint64_t ADDR_AWAY_SCORE      = 0x00000000; // int32
+uint64_t ADDR_PLAYER_STAMINA  = 0x00000000; // float (100.0f)
+uint64_t ADDR_MATCH_TIMER     = 0x00000000; // float
+
+// 4. Skill Games & Practice Arena
+uint64_t ADDR_DRILL_SCORE     = 0x00000000; // int32
+uint64_t ADDR_DRILL_TIMER     = 0x00000000; // float
 
 void Notify(const char* fmt, ...) {
     OrbisNotificationRequest Buffer;
@@ -36,6 +69,56 @@ void Notify(const char* fmt, ...) {
     sceKernelSendNotificationRequest(0, &Buffer, sizeof(Buffer), 0);
 }
 
+template <typename T>
+T ReadMemory(uint64_t address) {
+    T val{};
+    if (address == 0) return val;
+    sys_proc_rw(getpid(), address, &val, sizeof(T), 0);
+    return val;
+}
+
+template <typename T>
+void WriteMemory(uint64_t address, T value) {
+    if (address == 0) return;
+    sys_proc_rw(getpid(), address, &value, sizeof(T), 1);
+}
+
+int GetOptionCount(int category) {
+    switch (category) {
+        case 0: return 2; // Manager Career
+        case 1: return 2; // Player Career
+        case 2: return 4; // Kick-Off & Tournaments
+        case 3: return 2; // Skill Games
+        default: return 2;
+    }
+}
+
+void ShowCurrentOption() {
+    if (g_category == 0) {
+        switch (g_selectedOption) {
+            case 0: Notify("[Manager 1/2] Inf Transfer Budget: %s", g_infTransferBudget ? "ON" : "OFF"); break;
+            case 1: Notify("[Manager 2/2] Inf Wage Budget: %s", g_infWageBudget ? "ON" : "OFF"); break;
+        }
+    } else if (g_category == 1) {
+        switch (g_selectedOption) {
+            case 0: Notify("[Player Career 1/2] Max Skill Points: %s", g_maxSkillPoints ? "ON" : "OFF"); break;
+            case 1: Notify("[Player Career 2/2] Max Player XP: %s", g_maxPlayerXP ? "ON" : "OFF"); break;
+        }
+    } else if (g_category == 2) {
+        switch (g_selectedOption) {
+            case 0: Notify("[Match/Tourney 1/4] +1 Home Goal (Press X)"); break;
+            case 1: Notify("[Match/Tourney 2/4] +1 Away Goal (Press X)"); break;
+            case 2: Notify("[Match/Tourney 3/4] Infinite Stamina: %s", g_maxStamina ? "ON" : "OFF"); break;
+            case 3: Notify("[Match/Tourney 4/4] Freeze Match Clock: %s", g_freezeMatchClock ? "ON" : "OFF"); break;
+        }
+    } else if (g_category == 3) {
+        switch (g_selectedOption) {
+            case 0: Notify("[Skill Games 1/2] Set Max Drill Score (Press X)"); break;
+            case 1: Notify("[Skill Games 2/2] Freeze Drill Timer: %s", g_freezeDrillTimer ? "ON" : "OFF"); break;
+        }
+    }
+}
+
 void* MenuThread(void* arg) {
     scePadInit();
     int32_t userId = 0;
@@ -45,32 +128,107 @@ void* MenuThread(void* arg) {
     OrbisPadData padData;
     uint32_t prevButtons = 0;
 
-    Notify("MyModMenu Loaded! Press L1 + D-Pad Right to open.");
+    Notify("FC 27 All-Modes Menu Loaded! Press L1 + Right.");
 
     while (g_running) {
         if (scePadReadState(padHandle, &padData) == 0 && padData.connected) {
             uint32_t pressed = padData.buttons & ~prevButtons;
             prevButtons = padData.buttons;
 
+            // Open / Close Menu: Hold L1 + Press D-Pad Right
             if ((padData.buttons & ORBIS_PAD_BUTTON_L1) && (pressed & ORBIS_PAD_BUTTON_RIGHT)) {
                 g_menuOpen = !g_menuOpen;
-                Notify(g_menuOpen ? "Menu: OPENED" : "Menu: CLOSED");
+                if (g_menuOpen) {
+                    ShowCurrentOption();
+                } else {
+                    Notify("FC 27 Menu: CLOSED");
+                }
             }
 
-            if (g_menuOpen) {
-                if (pressed & ORBIS_PAD_BUTTON_DOWN) {
-                    g_selectedOption = (g_selectedOption + 1) % 2;
-                    Notify(g_selectedOption == 0 ? "> Option 1: Infinite Health" : "> Option 2: Max Ammo");
+            if (g_menuOpen && !(padData.buttons & ORBIS_PAD_BUTTON_L1)) {
+                int maxOptions = GetOptionCount(g_category);
+
+                // Switch Mode Tab (Right = Next Tab, Left = Previous Tab)
+                if (pressed & ORBIS_PAD_BUTTON_RIGHT) {
+                    g_category = (g_category + 1) % 4;
+                    g_selectedOption = 0;
+                    ShowCurrentOption();
                 }
+                if (pressed & ORBIS_PAD_BUTTON_LEFT) {
+                    g_category = (g_category + 3) % 4;
+                    g_selectedOption = 0;
+                    ShowCurrentOption();
+                }
+
+                // Navigate Options Up / Down
+                if (pressed & ORBIS_PAD_BUTTON_DOWN) {
+                    g_selectedOption = (g_selectedOption + 1) % maxOptions;
+                    ShowCurrentOption();
+                }
+                if (pressed & ORBIS_PAD_BUTTON_UP) {
+                    g_selectedOption = (g_selectedOption - 1 + maxOptions) % maxOptions;
+                    ShowCurrentOption();
+                }
+
+                // Activate / Toggle Option with Cross (X)
                 if (pressed & ORBIS_PAD_BUTTON_CROSS) {
-                    if (g_selectedOption == 0) {
-                        Notify("Toggled: Infinite Health");
-                    } else if (g_selectedOption == 1) {
-                        Notify("Toggled: Max Ammo");
+                    if (g_category == 0) {
+                        if (g_selectedOption == 0) {
+                            g_infTransferBudget = !g_infTransferBudget;
+                            if (g_infTransferBudget) WriteMemory<int32_t>(ADDR_TRANSFER_BUDGET, 999999999);
+                        } else if (g_selectedOption == 1) {
+                            g_infWageBudget = !g_infWageBudget;
+                            if (g_infWageBudget) WriteMemory<int32_t>(ADDR_WAGE_BUDGET, 50000000);
+                        }
+                    } else if (g_category == 1) {
+                        if (g_selectedOption == 0) {
+                            g_maxSkillPoints = !g_maxSkillPoints;
+                            if (g_maxSkillPoints) WriteMemory<int32_t>(ADDR_SKILL_POINTS, 999);
+                        } else if (g_selectedOption == 1) {
+                            g_maxPlayerXP = !g_maxPlayerXP;
+                            if (g_maxPlayerXP) WriteMemory<int32_t>(ADDR_PLAYER_XP, 999999);
+                        }
+                    } else if (g_category == 2) {
+                        if (g_selectedOption == 0) {
+                            int32_t score = ReadMemory<int32_t>(ADDR_HOME_SCORE);
+                            WriteMemory<int32_t>(ADDR_HOME_SCORE, score + 1);
+                            Notify("Home Score +1!");
+                            continue;
+                        } else if (g_selectedOption == 1) {
+                            int32_t score = ReadMemory<int32_t>(ADDR_AWAY_SCORE);
+                            WriteMemory<int32_t>(ADDR_AWAY_SCORE, score + 1);
+                            Notify("Away Score +1!");
+                            continue;
+                        } else if (g_selectedOption == 2) {
+                            g_maxStamina = !g_maxStamina;
+                        } else if (g_selectedOption == 3) {
+                            g_freezeMatchClock = !g_freezeMatchClock;
+                        }
+                    } else if (g_category == 3) {
+                        if (g_selectedOption == 0) {
+                            WriteMemory<int32_t>(ADDR_DRILL_SCORE, 99999);
+                            Notify("Drill Score set to 99,999!");
+                            continue;
+                        } else if (g_selectedOption == 1) {
+                            g_freezeDrillTimer = !g_freezeDrillTimer;
+                        }
                     }
+                    ShowCurrentOption();
                 }
             }
         }
+
+        // Continuous value locks while active
+        if (g_maxStamina) {
+            WriteMemory<float>(ADDR_PLAYER_STAMINA, 100.0f);
+        }
+        if (g_freezeMatchClock) {
+            WriteMemory<float>(ADDR_MATCH_TIMER, 0.0f);
+        }
+        if (g_freezeDrillTimer) {
+            WriteMemory<float>(ADDR_DRILL_TIMER, 60.0f);
+        }
+
         sceKernelUsleep(16000);
     }
     return nullptr;
@@ -78,6 +236,6 @@ void* MenuThread(void* arg) {
 
 int main() {
     OrbisPthread thread;
-    scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "ModMenuThread");
+    scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "FC27AllOfflineMenu");
     return 0;
 }
