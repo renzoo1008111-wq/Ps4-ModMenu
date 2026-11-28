@@ -25,7 +25,6 @@ jobs:
           sudo mkdir -p /opt/OpenOrbis
           gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "*toolchain*.tar.gz" --dir /tmp
           sudo tar -xzf /tmp/*toolchain*.tar.gz -C /opt/OpenOrbis
-          ls -la /opt/OpenOrbis
           if [ ! -d "/opt/OpenOrbis/PS4Toolchain" ]; then
             SUBDIR=$(find /opt/OpenOrbis -maxdepth 1 -mindepth 1 -type d | head -n 1)
             sudo ln -s "$SUBDIR" /opt/OpenOrbis/PS4Toolchain
@@ -33,9 +32,10 @@ jobs:
 
       - name: Build GoldHEN Plugins SDK
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OO_PS4_TOOLCHAIN: /opt/OpenOrbis/PS4Toolchain
         run: |
-          sudo git clone https://github.com /opt/GoldHEN_Plugins_SDK
+          sudo -E gh repo clone GoldHEN/GoldHEN_Plugins_SDK /opt/GoldHEN_Plugins_SDK
           cd /opt/GoldHEN_Plugins_SDK && sudo -E make
 
       - name: Build PRX
