@@ -3,6 +3,7 @@ SDK := /opt/GoldHEN_Plugins_SDK
 
 TARGET := build/MyModMenu.prx
 SOFILE := build/MyModMenu.so
+STUB := build/MyModMenu_Stub.so
 
 CC := clang++
 LD := ld.lld
@@ -22,6 +23,6 @@ $(TARGET): src/main.cpp
 	mkdir -p build
 	$(CC) $(CFLAGS) -c src/main.cpp -o build/main.o
 	$(LD) $(LDFLAGS) build/main.o -o $(SOFILE)
-	$(FSELF) -in=$(SOFILE) -out=$(TARGET) --lib=$(TARGET) --paid 0x3800000000000011
+	$(FSELF) -in=$(SOFILE) -out=$(TARGET) --lib=$(STUB) --paid 0x3800000000000011
 	ls -lh $(TARGET)
 	test -s $(TARGET)
