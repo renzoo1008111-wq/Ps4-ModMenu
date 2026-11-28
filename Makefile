@@ -22,6 +22,6 @@ $(TARGET): src/main.cpp
 	mkdir -p build
 	$(CC) $(CFLAGS) -c src/main.cpp -o build/main.o
 	$(LD) $(LDFLAGS) build/main.o -o $(OELF)
-	$(FSELF) -in=$(OELF) -out=$(TARGET) --paid 0x3800000000000011
+	$(FSELF) -in=$(OELF) --lib=$(TARGET) --paid 0x3800000000000011
 	ls -lh $(TARGET)
 	test -s $(TARGET)
