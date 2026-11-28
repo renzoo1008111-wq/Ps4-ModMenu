@@ -20,13 +20,13 @@ jobs:
 
       - name: Download OpenOrbis PS4 Toolchain
         run: |
-          mkdir -p /opt/OpenOrbis
-          wget -q https://github.com -O /tmp/oo.tar.gz
-          tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis
+          sudo mkdir -p /opt/OpenOrbis/PS4Toolchain
+          wget -q https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/v0.5.3.tar.gz -O /tmp/oo.tar.gz
+          sudo tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis/PS4Toolchain
 
       - name: Clone GoldHEN Plugins SDK
         run: |
-          git clone https://github.com /opt/GoldHEN_Plugins_SDK
+          sudo git clone https://github.com /opt/GoldHEN_Plugins_SDK
 
       - name: Build PRX
         env:
