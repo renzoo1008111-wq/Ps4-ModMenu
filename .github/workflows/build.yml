@@ -13,18 +13,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Clang and LLD
+      - name: Install Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld wget unzip git make
+          sudo apt-get install -y clang lld wget unzip git make curl jq
 
       - name: Download OpenOrbis PS4 Toolchain
         run: |
           sudo mkdir -p /opt/OpenOrbis
-          wget -q https://github.com -O /tmp/oo.tar.gz
+          ASSET_URL=$(curl -s https://github.com | jq -r '.[0].assets[0].browser_download_url')
+          echo "Downloading: $ASSET_URL"
+          curl -fL "$ASSET_URL" -o /tmp/oo.tar.gz
           sudo tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis
           if [ ! -d "/opt/OpenOrbis/PS4Toolchain" ]; then
-            sudo mv /opt/OpenOrbis/* /opt/OpenOrbis/PS4Toolchain 2>/dev/null || true
+            SUBDIR=$(ls -d /opt/OpenOrbis/*/ | head -n 1)
+            sudo mv "$SUBDIR"* /opt/OpenOrbis/PS4Toolchain 2>/dev/null || sudo ln -s "$SUBDIR" /opt/OpenOrbis/PS4Toolchain
           fi
 
       - name: Build GoldHEN Plugins SDK
