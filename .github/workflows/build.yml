@@ -36,20 +36,9 @@ jobs:
           sudo -E gh repo clone GoldHEN/GoldHEN_Plugins_SDK /opt/GoldHEN_Plugins_SDK
           cd /opt/GoldHEN_Plugins_SDK && sudo -E make
 
-      - name: Build PRX via Official GoldHEN Template
+      - name: Build PRX
         run: |
-          TEMPLATE_DIR=$(find /opt/GoldHEN_Plugins_SDK -mindepth 2 -name "Makefile" -exec grep -l "create-fself" {} + | head -n 1 | xargs dirname)
-          echo "Using plugin template: $TEMPLATE_DIR"
-          ls -la "$TEMPLATE_DIR"
-          SRC_FILE=$(find "$TEMPLATE_DIR" -name "main.c" -o -name "main.cpp" | head -n 1)
-          sudo cp src/main.cpp "${SRC_FILE%.*}.cpp"
-          if [ "${SRC_FILE##*.}" = "c" ]; then sudo rm -f "$SRC_FILE"; fi
-          cd "$TEMPLATE_DIR" && sudo -E make
-          mkdir -p build
-          PRX_FILE=$(find "$TEMPLATE_DIR" -name "*.prx" | head -n 1)
-          cp "$PRX_FILE" build/MyModMenu.prx
-          ls -lh build/MyModMenu.prx
-          test -s build/MyModMenu.prx
+          make
 
       - name: Upload Compiled PRX
         uses: actions/upload-artifact@v4
