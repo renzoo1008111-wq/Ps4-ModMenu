@@ -9,6 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-22.04
 
+    env:
+      OO_PS4_TOOLCHAIN: /opt/OpenOrbis/OpenOrbis/PS4Toolchain
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,9 +28,6 @@ jobs:
           sudo mkdir -p /opt/OpenOrbis
           gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "*toolchain*.tar.gz" --dir /tmp
           sudo tar -xzf /tmp/*toolchain*.tar.gz -C /opt/OpenOrbis
-          INC_DIR=$(find /opt/OpenOrbis -name "errno.h" | head -n 1)
-          OO_ROOT=$(dirname "$(dirname "$INC_DIR")")
-          echo "OO_PS4_TOOLCHAIN=$OO_ROOT" >> $GITHUB_ENV
 
       - name: Build GoldHEN Plugins SDK
         env:
