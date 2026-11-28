@@ -76,15 +76,8 @@ void* MenuThread(void* arg) {
     return nullptr;
 }
 
-extern "C" {
-    int module_start(size_t argc, const void* args) {
-        OrbisPthread thread;
-        scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "ModMenuThread");
-        return 0;
-    }
-
-    int module_stop(size_t argc, const void* args) {
-        g_running = false;
-        return 0;
-    }
+int main() {
+    OrbisPthread thread;
+    scePthreadCreate(&thread, nullptr, MenuThread, nullptr, "ModMenuThread");
+    return 0;
 }
