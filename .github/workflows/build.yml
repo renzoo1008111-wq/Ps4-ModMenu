@@ -16,18 +16,19 @@ jobs:
       - name: Install Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld wget unzip git make curl jq
+          sudo apt-get install -y clang lld git make
 
       - name: Download OpenOrbis PS4 Toolchain
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo mkdir -p /opt/OpenOrbis
-          ASSET_URL=$(curl -s https://github.com | jq -r '.[0].assets[0].browser_download_url')
-          echo "Downloading: $ASSET_URL"
-          curl -fL "$ASSET_URL" -o /tmp/oo.tar.gz
-          sudo tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis
+          gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "*toolchain*.tar.gz" --dir /tmp
+          sudo tar -xzf /tmp/*toolchain*.tar.gz -C /opt/OpenOrbis
+          ls -la /opt/OpenOrbis
           if [ ! -d "/opt/OpenOrbis/PS4Toolchain" ]; then
-            SUBDIR=$(ls -d /opt/OpenOrbis/*/ | head -n 1)
-            sudo mv "$SUBDIR"* /opt/OpenOrbis/PS4Toolchain 2>/dev/null || sudo ln -s "$SUBDIR" /opt/OpenOrbis/PS4Toolchain
+            SUBDIR=$(find /opt/OpenOrbis -maxdepth 1 -mindepth 1 -type d | head -n 1)
+            sudo ln -s "$SUBDIR" /opt/OpenOrbis/PS4Toolchain
           fi
 
       - name: Build GoldHEN Plugins SDK
