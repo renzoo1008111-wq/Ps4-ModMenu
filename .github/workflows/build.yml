@@ -19,7 +19,7 @@ jobs:
       - name: Install Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld git make
+          sudo apt-get install -y clang lld llvm git make
 
       - name: Download OpenOrbis PS4 Toolchain
         env:
